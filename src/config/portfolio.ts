@@ -4,7 +4,7 @@ const env = import.meta.env ?? {};
 
 export const PORTFOLIO_CONFIG = {
   OWNER_NAME: 'Ayush Biswas',
-  DEV_HANDLE: 'ayzx.sh',
+  DEV_HANDLE: 'a4yxh_',
   GITHUB_USERNAME: 'mqverk',
   DISCORD_HANDLE: 'mqverk',
   INSTAGRAM_HANDLE: 'a4yxh_',

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { PORTFOLIO_CONFIG } from '../config/portfolio';
 
@@ -6,6 +6,7 @@ interface HeroSectionProps {
   bio: string;
   onViewWork: () => void;
   onViewStatus: () => void;
+  onBackdropReady?: () => void;
 }
 
 interface WaifuBestItem {
@@ -48,13 +49,25 @@ function pickBestRandomImage(items: WaifuBestItem[]): string | null {
   return chosen.url_gcore || chosen.url || null;
 }
 
-export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps) {
+export function HeroSection({ bio, onViewWork, onViewStatus, onBackdropReady }: HeroSectionProps) {
   const [backdropUrl, setBackdropUrl] = useState<string>(PORTFOLIO_CONFIG.HERO_BACKDROP_URL);
   const [isCustomLoaded, setIsCustomLoaded] = useState(false);
+  const reportedReadyRef = useRef(false);
+  const onBackdropReadyRef = useRef(onBackdropReady);
+
+  useEffect(() => {
+    onBackdropReadyRef.current = onBackdropReady;
+  }, [onBackdropReady]);
 
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
+
+    const markReady = () => {
+      if (reportedReadyRef.current) return;
+      reportedReadyRef.current = true;
+      onBackdropReadyRef.current?.();
+    };
 
     async function loadRandomBackdrop() {
       try {
@@ -85,6 +98,10 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
         }
       } catch {
         // Keep bundled fallback backdrop cleanly if offline or aborted
+      } finally {
+        if (!cancelled) {
+          markReady();
+        }
       }
     }
 
@@ -97,10 +114,16 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
 
   return (
     <section id="home" className="relative isolate pt-28 pb-16 sm:pt-32 sm:pb-20 scroll-mt-24">
-      {/* Full-bleed color waifu.best backdrop kept on a GPU layer for instant scroll-back */}
+      {/* Content-width color waifu.best backdrop that fades off past the left/right content borders */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-screen -z-10 overflow-hidden bg-[#0d0e0c] transform-gpu [backface-visibility:hidden] [will-change:transform]"
+        className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[calc(100%+2rem)] sm:w-[720px] max-w-[100vw] -z-10 overflow-hidden transform-gpu [backface-visibility:hidden] [will-change:transform]"
+        style={{
+          WebkitMaskImage:
+            'linear-gradient(90deg, transparent 0%, black 11%, black 89%, transparent 100%)',
+          maskImage:
+            'linear-gradient(90deg, transparent 0%, black 11%, black 89%, transparent 100%)',
+        }}
       >
         <img
           src={backdropUrl}
@@ -116,7 +139,7 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
             }
           }}
           className={`w-full h-full object-cover object-[50%_24%] transform-gpu transition-opacity duration-300 ${
-            isCustomLoaded ? 'opacity-[0.68]' : 'opacity-[0.38]'
+            isCustomLoaded ? 'opacity-[0.72]' : 'opacity-[0.4]'
           }`}
         />
         {/* Subtle vertical fade (top edge + deep fade into obsidian canvas at bottom) */}
@@ -124,7 +147,7 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(13,14,12,0.52) 0%, rgba(13,14,12,0.28) 34%, rgba(13,14,12,0.68) 74%, #0d0e0c 100%)',
+              'linear-gradient(180deg, rgba(13,14,12,0.5) 0%, rgba(13,14,12,0.22) 34%, rgba(13,14,12,0.68) 76%, #0d0e0c 100%)',
           }}
         />
         {/* Soft horizontal scrim keeping hero typography crisp across any artwork */}
@@ -132,7 +155,7 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(90deg, rgba(13,14,12,0.62) 0%, rgba(13,14,12,0.28) 54%, rgba(13,14,12,0.2) 100%)',
+              'linear-gradient(90deg, rgba(13,14,12,0.58) 0%, rgba(13,14,12,0.24) 52%, rgba(13,14,12,0.12) 100%)',
           }}
         />
       </div>

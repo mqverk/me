@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { PORTFOLIO_CONFIG } from '../config/portfolio';
 import type { UseGitHubResult } from '../hooks/useGitHub';
@@ -33,6 +34,52 @@ export function LiveStatusSection({
     cooldownSeconds,
     refresh,
   } = github;
+
+  const langMixRef = useRef<HTMLDivElement | null>(null);
+  const [langInView, setLangInView] = useState(false);
+  const [langBarsRevealed, setLangBarsRevealed] = useState(false);
+
+  useEffect(() => {
+    const el = langMixRef.current;
+    if (!el || langInView) return;
+
+    if (
+      typeof window === 'undefined' ||
+      typeof IntersectionObserver === 'undefined' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setLangInView(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setLangInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -24px 0px' },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [langInView]);
+
+  useEffect(() => {
+    if (!langInView || languages.length === 0 || langBarsRevealed) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setLangBarsRevealed(true);
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => {
+      setLangBarsRevealed(true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [langInView, languages.length, langBarsRevealed]);
 
   const topLanguage = languages[0]?.language ?? 'TypeScript';
   const listeningValue = music.track
@@ -225,7 +272,7 @@ export function LiveStatusSection({
           </div>
         </div>
 
-        <div className="border-t border-white/[0.07] pt-5">
+        <div ref={langMixRef} className="border-t border-white/[0.07] pt-5">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#9b9a93] mb-3.5">
             Language mix
           </p>
@@ -234,8 +281,8 @@ export function LiveStatusSection({
               Language percentages populate once repositories sync from GitHub.
             </p>
           ) : (
-            <div className="space-y-3">
-              {languages.map((lang) => (
+            <div className="space-y-3" data-language-bars-revealed={langBarsRevealed ? 'true' : 'false'}>
+              {languages.map((lang, idx) => (
                 <div key={lang.language} className="space-y-1.5">
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="text-[#f3f1ea]">{lang.language}</span>
@@ -245,9 +292,11 @@ export function LiveStatusSection({
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className="h-full rounded-full transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      className="h-full rounded-full transition-[width,opacity] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{
-                        width: `${Math.max(4, lang.percentage)}%`,
+                        width: langBarsRevealed ? `${Math.max(4, lang.percentage)}%` : '0%',
+                        opacity: langBarsRevealed ? 1 : 0,
+                        transitionDelay: langBarsRevealed ? `${idx * 75}ms` : '0ms',
                         backgroundColor: lang.color,
                       }}
                     />

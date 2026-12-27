@@ -6,6 +6,7 @@ import { FloatingHeader } from './components/FloatingHeader';
 import { HeroSection } from './components/HeroSection';
 import { HowIWork } from './components/HowIWork';
 import { LiveStatusSection } from './components/LiveStatusSection';
+import { LoadingScreen } from './components/LoadingScreen';
 import {
   MenuDrawerModal,
   MusicDetailModal,
@@ -26,6 +27,20 @@ function PortfolioApp() {
   const [musicModalOpen, setMusicModalOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<PortfolioProject | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [heroReady, setHeroReady] = useState(false);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
+
+  const handleBackdropReady = useCallback(() => {
+    setHeroReady(true);
+  }, []);
+
+  // Safety cap so slow or blocked third-party CDNs never trap the visitor on the loading screen
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setLoadingTimedOut(true);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -75,6 +90,10 @@ function PortfolioApp() {
 
   return (
     <div className="relative min-h-svh bg-[#0d0e0c] text-[#f3f1ea] overflow-x-clip">
+      <LoadingScreen
+        heroReady={heroReady || loadingTimedOut}
+        discordReady={music.hasResolvedPresence || loadingTimedOut}
+      />
 
       {/* Subtle full-canvas matte obsidian film grain + faint top slate-teal glow */}
       <div
@@ -104,6 +123,7 @@ function PortfolioApp() {
           bio={github.profile.bio}
           onViewWork={() => navigateTo('work')}
           onViewStatus={() => navigateTo('status')}
+          onBackdropReady={handleBackdropReady}
         />
 
         <QuickJumpGrid

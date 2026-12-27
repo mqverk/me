@@ -38,6 +38,7 @@ export interface UseMusicStatusResult {
   discordStatus: DiscordPresenceStatus;
   isConfigured: boolean;
   isConnected: boolean;
+  hasResolvedPresence: boolean;
   progressPercent: number;
   elapsedMs: number;
   durationMs: number;
@@ -59,6 +60,7 @@ export function useMusicStatus(): UseMusicStatusResult {
     readStorage<TrackInfo[]>(STORAGE_KEY_RECENT_TRACKS, []),
   );
   const [isConnected, setIsConnected] = useState(false);
+  const [hasResolvedPresence, setHasResolvedPresence] = useState(!isConfigured);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const loggedHintRef = useRef(false);
 
@@ -75,6 +77,7 @@ export function useMusicStatus(): UseMusicStatusResult {
   const applyLanyardData = (data: LanyardData) => {
     setDiscordStatus(data.discord_status || 'offline');
     setIsConnected(true);
+    setHasResolvedPresence(true);
     const parsed = parseLanyardTrack(data, Date.now());
     if (parsed) {
       setLiveTrack(parsed);
@@ -170,7 +173,7 @@ export function useMusicStatus(): UseMusicStatusResult {
       if (!loggedHintRef.current) {
         loggedHintRef.current = true;
         console.info(
-          '[ayzx.sh] Live music presence is ready: join https://discord.gg/lanyard and set VITE_DISCORD_USER_ID in your .env to stream Spotify & Mochy Music.',
+          '[a4yxh_] Live music presence is ready: join https://discord.gg/lanyard and set VITE_DISCORD_USER_ID in your .env to stream Spotify & Mochy Music.',
         );
       }
       return;
@@ -192,6 +195,8 @@ export function useMusicStatus(): UseMusicStatusResult {
         }
       } catch {
         if (!cancelled) setIsConnected(false);
+      } finally {
+        if (!cancelled) setHasResolvedPresence(true);
       }
     };
 
@@ -310,6 +315,7 @@ export function useMusicStatus(): UseMusicStatusResult {
     discordStatus,
     isConfigured,
     isConnected,
+    hasResolvedPresence,
     progressPercent,
     elapsedMs,
     durationMs,
