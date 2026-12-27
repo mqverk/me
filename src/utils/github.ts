@@ -275,6 +275,78 @@ export function computeContributionStats(
   };
 }
 
+export interface RawGitHubEvent {
+  type: string;
+  created_at: string;
+  payload?: {
+    commits?: unknown[];
+    size?: number;
+  };
+}
+
+/**
+ * Merges real-time GitHub public events (pushes, repo creation, public events) into the
+ * contribution calendar so same-day activity shows immediately even when the third-party
+ * contributions scraper hasn't refreshed yet.
+ */
+export function mergeLiveEventsIntoContributions(
+  contributions: ContributionDay[],
+  events: RawGitHubEvent[],
+  baseTotal?: number,
+): { contributions: ContributionDay[]; totalYear?: number } {
+  if (!events || events.length === 0) {
+    return { contributions, totalYear: baseTotal };
+  }
+
+  const eventCountsByDay = new Map<string, number>();
+  for (const ev of events) {
+    if (!ev.created_at) continue;
+    if (ev.type !== 'PushEvent' && ev.type !== 'CreateEvent' && ev.type !== 'PublicEvent') {
+      continue;
+    }
+    const dayKey = ev.created_at.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
+    const weight =
+      ev.type === 'PushEvent'
+        ? Math.max(1, Array.isArray(ev.payload?.commits) ? ev.payload.commits.length : Number(ev.payload?.size || 1))
+        : 1;
+    eventCountsByDay.set(dayKey, (eventCountsByDay.get(dayKey) || 0) + weight);
+  }
+
+  if (eventCountsByDay.size === 0) {
+    return { contributions, totalYear: baseTotal };
+  }
+
+  const byDate = new Map<string, ContributionDay>(
+    contributions.map((d) => [d.date, { ...d }]),
+  );
+
+  let deltaAdded = 0;
+  for (const [date, evCount] of eventCountsByDay.entries()) {
+    const existing = byDate.get(date);
+    if (!existing) {
+      deltaAdded += evCount;
+      byDate.set(date, {
+        date,
+        count: evCount,
+        level: evCount >= 8 ? 4 : evCount >= 5 ? 3 : evCount >= 2 ? 2 : 1,
+      });
+    } else if (evCount > existing.count) {
+      deltaAdded += evCount - existing.count;
+      const merged = evCount;
+      byDate.set(date, {
+        date,
+        count: merged,
+        level: merged >= 8 ? 4 : merged >= 5 ? 3 : merged >= 2 ? 2 : 1,
+      });
+    }
+  }
+
+  const mergedList = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  const nextTotal = typeof baseTotal === 'number' ? baseTotal + deltaAdded : undefined;
+  return { contributions: mergedList, totalYear: nextTotal };
+}
+
 export function buildEmptyContributions(): ContributionStats {
   return {
     totalYear: 0,

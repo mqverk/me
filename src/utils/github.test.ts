@@ -6,6 +6,7 @@ import {
   computeTotalStars,
   formatRelativeTime,
   matchesTechFilter,
+  mergeLiveEventsIntoContributions,
   normalizeReposToProjects,
 } from './github';
 import type { FeaturedRepoOverride, RawGitHubRepo } from '../types/portfolio';
@@ -212,3 +213,40 @@ test('matchesTechFilter accurately matches React, TypeScript, Rust, and Python p
   assert.equal(matchesTechFilter(docsSite, 'TypeScript'), false);
   assert.equal(matchesTechFilter(docsSite, 'React'), false);
 });
+
+test('mergeLiveEventsIntoContributions merges same-day events idempotently without double-counting', () => {
+  const calendar = [
+    { date: '2026-12-25', count: 5, level: 3 as const },
+    { date: '2026-12-26', count: 2, level: 2 as const },
+    { date: '2026-12-27', count: 0, level: 0 as const },
+  ];
+  const events = [
+    { type: 'PublicEvent', created_at: '2026-12-27T11:18:58Z' },
+    // GitHub PushEvent payloads often omit commits array; should count as at least 1
+    { type: 'PushEvent', created_at: '2026-12-27T11:36:29Z', payload: {} },
+    // Existing calendar already has higher count (5 > 1), should not decrease or add delta
+    { type: 'CreateEvent', created_at: '2026-12-25T10:00:00Z' },
+    // Irrelevant event type should be ignored
+    { type: 'WatchEvent', created_at: '2026-12-27T12:00:00Z' },
+    // New date not yet in calendar
+    { type: 'PushEvent', created_at: '2026-12-28T01:00:00Z', payload: { commits: [{}, {}] } },
+  ];
+
+  const firstMerge = mergeLiveEventsIntoContributions(calendar, events, 100);
+  const byDate = new Map(firstMerge.contributions.map((d) => [d.date, d]));
+  assert.equal(byDate.get('2026-12-25')?.count, 5);
+  assert.equal(byDate.get('2026-12-27')?.count, 2);
+  assert.equal(byDate.get('2026-12-27')?.level, 2);
+  assert.equal(byDate.get('2026-12-28')?.count, 2);
+  assert.equal(firstMerge.totalYear, 104);
+
+  // Repeat merge with identical events must be idempotent
+  const secondMerge = mergeLiveEventsIntoContributions(
+    firstMerge.contributions,
+    events,
+    firstMerge.totalYear,
+  );
+  assert.equal(secondMerge.totalYear, 104);
+  assert.equal(secondMerge.contributions.find((d) => d.date === '2026-12-27')?.count, 2);
+});
+

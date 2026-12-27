@@ -13,11 +13,14 @@ import {
   computeContributionStats,
   computeLanguageBreakdown,
   computeTotalStars,
+  mergeLiveEventsIntoContributions,
   normalizeReposToProjects,
+  type RawGitHubEvent,
 } from '../utils/github';
 
-const CACHE_KEY_REST = `ayzx_gh_rest_v1_${PORTFOLIO_CONFIG.GITHUB_USERNAME}`;
-const CACHE_KEY_CONTRIB = `ayzx_gh_contrib_v1_${PORTFOLIO_CONFIG.GITHUB_USERNAME}`;
+// Bumped to v2 to clear stale 15m/60m cached snapshots in browsers
+const CACHE_KEY_REST = `ayzx_gh_rest_v2_${PORTFOLIO_CONFIG.GITHUB_USERNAME}`;
+const CACHE_KEY_CONTRIB = `ayzx_gh_contrib_v2_${PORTFOLIO_CONFIG.GITHUB_USERNAME}`;
 
 interface RestCachePayload {
   fetchedAt: number;
@@ -146,17 +149,26 @@ export function useGitHub(): UseGitHubResult {
     }
 
     let encounteredError = false;
+    let latestEvents: RawGitHubEvent[] = [];
 
     const restPromise = needRest
       ? (async () => {
           try {
-            const [profileRes, reposRes] = await Promise.all([
-              fetch(`https://api.github.com/users/${username}`, {
-                headers: { Accept: 'application/vnd.github+json' },
+            const bust = bypassCache ? `&_t=${Date.now()}` : '';
+            const headers = { Accept: 'application/vnd.github+json' };
+            const [profileRes, reposRes, eventsRes] = await Promise.all([
+              fetch(`https://api.github.com/users/${username}${bypassCache ? `?_t=${Date.now()}` : ''}`, {
+                headers,
+                cache: 'no-store',
               }),
-              fetch(`https://api.github.com/users/${username}/repos?sort=updated&per_page=30`, {
-                headers: { Accept: 'application/vnd.github+json' },
-              }),
+              fetch(
+                `https://api.github.com/users/${username}/repos?sort=pushed&direction=desc&per_page=100${bust}`,
+                { headers, cache: 'no-store' },
+              ),
+              fetch(`https://api.github.com/users/${username}/events/public?per_page=30${bust}`, {
+                headers,
+                cache: 'no-store',
+              }).catch(() => null),
             ]);
 
             if (!profileRes.ok || !reposRes.ok) {
@@ -166,6 +178,12 @@ export function useGitHub(): UseGitHubResult {
 
             const profileJson = await profileRes.json();
             const reposJson = (await reposRes.json()) as RawGitHubRepo[];
+            if (eventsRes && eventsRes.ok) {
+              const evJson = await eventsRes.json();
+              if (Array.isArray(evJson)) {
+                latestEvents = evJson as RawGitHubEvent[];
+              }
+            }
 
             const nextProfile: GitHubProfile = {
               login: profileJson.login || PORTFOLIO_CONFIG.GITHUB_USERNAME,
@@ -195,17 +213,24 @@ export function useGitHub(): UseGitHubResult {
         })()
       : Promise.resolve();
 
+    let fetchedContribList: ContributionDay[] | null = null;
+    let fetchedContribTotal: number | undefined;
+
     const contribPromise = needContrib
       ? (async () => {
           try {
+            const bust = bypassCache ? `&_t=${Date.now()}` : '';
             const contribRes = await fetch(
-              `https://github-contributions-api.jogruber.de/v4/${username}?y=last`,
+              `https://github-contributions-api.jogruber.de/v4/${username}?y=last${bust}`,
+              { cache: 'no-store' },
             );
             if (!contribRes.ok) {
               return;
             }
             const data = await contribRes.json();
-            const list = Array.isArray(data?.contributions) ? (data.contributions as ContributionDay[]) : [];
+            const list = Array.isArray(data?.contributions)
+              ? (data.contributions as ContributionDay[])
+              : [];
             const totalObj = data?.total;
             const totalYear =
               typeof totalObj?.lastYear === 'number'
@@ -215,12 +240,8 @@ export function useGitHub(): UseGitHubResult {
                   : undefined;
 
             if (list.length > 0) {
-              setContributions(computeContributionStats(list, totalYear));
-              writeCache<ContribCachePayload>(CACHE_KEY_CONTRIB, {
-                fetchedAt: Date.now(),
-                contributions: list,
-                totalYear,
-              });
+              fetchedContribList = list;
+              fetchedContribTotal = totalYear;
             }
           } catch {
             // Gracefully retain cached or empty contribution graph
@@ -230,6 +251,21 @@ export function useGitHub(): UseGitHubResult {
 
     await Promise.all([restPromise, contribPromise]);
 
+    // Merge real-time GitHub public events onto the contribution calendar so same-day pushes
+    // and newly created repos appear immediately even before jogruber.de updates.
+    const baseList = fetchedContribList ?? contribCache?.contributions ?? [];
+    const baseTotal = fetchedContribList ? fetchedContribTotal : contribCache?.totalYear;
+
+    if (baseList.length > 0 && (fetchedContribList || latestEvents.length > 0)) {
+      const merged = mergeLiveEventsIntoContributions(baseList, latestEvents, baseTotal);
+      setContributions(computeContributionStats(merged.contributions, merged.totalYear));
+      writeCache<ContribCachePayload>(CACHE_KEY_CONTRIB, {
+        fetchedAt: fetchedContribList ? Date.now() : (contribCache?.fetchedAt ?? Date.now()),
+        contributions: merged.contributions,
+        totalYear: merged.totalYear,
+      });
+    }
+
     setIsOfflineFallback(encounteredError && !restCache && rawRepos.length === 0);
     setIsLoading(false);
     setIsRefreshing(false);
@@ -238,6 +274,19 @@ export function useGitHub(): UseGitHubResult {
 
   useEffect(() => {
     void fetchAll(false);
+  }, [fetchAll]);
+
+  // Re-check GitHub when returning to the tab if cached snapshot is older than 60s
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      const restCache = readCache<RestCachePayload>(CACHE_KEY_REST);
+      if (!restCache || Date.now() - restCache.fetchedAt > 60 * 1000) {
+        void fetchAll(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [fetchAll]);
 
   const refresh = useCallback(() => {

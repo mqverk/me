@@ -34,9 +34,9 @@ export const PORTFOLIO_CONFIG = {
   HERO_BACKDROP_URL: '/src/assets/images/hero_halftone_backdrop_1798362298483.jpg',
   HERO_RANDOM_API_URL:
     'https://api.waifu.best/images?IsNsfw=False&OrderBy=Random&PageSize=12',
-  CACHE_TTL_REST_MS: 15 * 60 * 1000,
-  CACHE_TTL_CONTRIB_MS: 60 * 60 * 1000,
-  REFRESH_COOLDOWN_MS: 30 * 1000,
+  CACHE_TTL_REST_MS: 2 * 60 * 1000,
+  CACHE_TTL_CONTRIB_MS: 10 * 60 * 1000,
+  REFRESH_COOLDOWN_MS: 10 * 1000,
 } as const;
 
 export const FEATURED_REPO_OVERRIDES: FeaturedRepoOverride[] = [
