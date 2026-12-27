@@ -7,6 +7,7 @@ export const PORTFOLIO_CONFIG = {
   DEV_HANDLE: 'ayzx.sh',
   GITHUB_USERNAME: 'mqverk',
   DISCORD_HANDLE: 'mqverk',
+  INSTAGRAM_HANDLE: 'a4yxh_',
   /**
    * Numeric Discord User ID for Lanyard live Spotify + Apple Music (via Mochy RPC) presence.
    * Set via VITE_DISCORD_USER_ID in your .env or hosting dashboard.
@@ -84,11 +85,12 @@ export const WORKFLOW_STEPS = [
 export function buildContactLinks(): ContactLinkItem[] {
   const links: ContactLinkItem[] = [
     {
-      id: 'dev-handle',
-      label: PORTFOLIO_CONFIG.DEV_HANDLE,
-      value: PORTFOLIO_CONFIG.DEV_HANDLE,
-      copyValue: PORTFOLIO_CONFIG.DEV_HANDLE,
-      note: 'Dev handle',
+      id: 'instagram',
+      label: `Instagram @${PORTFOLIO_CONFIG.INSTAGRAM_HANDLE}`,
+      value: `@${PORTFOLIO_CONFIG.INSTAGRAM_HANDLE}`,
+      copyValue: `https://instagram.com/${PORTFOLIO_CONFIG.INSTAGRAM_HANDLE}`,
+      href: `https://instagram.com/${PORTFOLIO_CONFIG.INSTAGRAM_HANDLE}`,
+      note: 'Instagram',
     },
     {
       id: 'github',

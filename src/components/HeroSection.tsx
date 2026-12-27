@@ -35,9 +35,14 @@ function pickBestRandomImage(items: WaifuBestItem[]): string | null {
   const landscape = safeStatic.filter((item) => (item.width || 0) >= (item.height || 1));
   const pool = landscape.length > 0 ? landscape : safeStatic;
 
-  // Prefer reasonably sized images (< 4 MB) so the hero backdrop loads briskly
-  const fastPool = pool.filter((item) => !item.byteSize || item.byteSize <= 4 * 1024 * 1024);
-  const finalPool = fastPool.length > 0 ? fastPool : pool;
+  // Prefer lightweight images so scrolling down and back up stays instant with no re-decode stutter
+  const ultraFastPool = pool.filter(
+    (item) =>
+      (!item.byteSize || item.byteSize <= 1.2 * 1024 * 1024) &&
+      (!item.width || item.width <= 2000),
+  );
+  const fastPool = pool.filter((item) => !item.byteSize || item.byteSize <= 2.5 * 1024 * 1024);
+  const finalPool = ultraFastPool.length > 0 ? ultraFastPool : fastPool.length > 0 ? fastPool : pool;
 
   const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
   return chosen.url_gcore || chosen.url || null;
@@ -61,8 +66,22 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
         const json = (await res.json()) as WaifuBestResponse;
         const picked = Array.isArray(json.items) ? pickBestRandomImage(json.items) : null;
         if (!cancelled && picked) {
-          setBackdropUrl(picked);
-          setIsCustomLoaded(true);
+          // Pre-decode offscreen so swapping in is instantaneous without a blank paint flash
+          const preload = new Image();
+          preload.referrerPolicy = 'no-referrer';
+          preload.decoding = 'async';
+          preload.src = picked;
+          try {
+            if (typeof preload.decode === 'function') {
+              await preload.decode();
+            }
+          } catch {
+            // Fall through to normal load/onError handling
+          }
+          if (!cancelled) {
+            setBackdropUrl(picked);
+            setIsCustomLoaded(true);
+          }
         }
       } catch {
         // Keep bundled fallback backdrop cleanly if offline or aborted
@@ -78,22 +97,25 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
 
   return (
     <section id="home" className="relative isolate pt-28 pb-16 sm:pt-32 sm:pb-20 scroll-mt-24">
-      {/* Full-bleed color waifu.best backdrop fading cleanly into #0d0e0c */}
+      {/* Full-bleed color waifu.best backdrop kept on a GPU layer for instant scroll-back */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-screen -z-10 overflow-hidden"
+        className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-screen -z-10 overflow-hidden bg-[#0d0e0c] transform-gpu [backface-visibility:hidden] [will-change:transform]"
       >
         <img
           src={backdropUrl}
           alt=""
           referrerPolicy="no-referrer"
+          decoding="async"
+          loading="eager"
+          fetchPriority="high"
           onError={() => {
             if (backdropUrl !== PORTFOLIO_CONFIG.HERO_BACKDROP_URL) {
               setBackdropUrl(PORTFOLIO_CONFIG.HERO_BACKDROP_URL);
               setIsCustomLoaded(false);
             }
           }}
-          className={`w-full h-full object-cover object-[50%_24%] transition-opacity duration-500 ${
+          className={`w-full h-full object-cover object-[50%_24%] transform-gpu transition-opacity duration-300 ${
             isCustomLoaded ? 'opacity-[0.68]' : 'opacity-[0.38]'
           }`}
         />
