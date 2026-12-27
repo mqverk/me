@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import { PORTFOLIO_CONFIG } from '../config/portfolio';
+
+interface HeroSectionProps {
+  bio: string;
+  onViewWork: () => void;
+  onViewStatus: () => void;
+}
+
+interface WaifuBestItem {
+  url?: string;
+  url_gcore?: string;
+  isNsfw?: boolean;
+  isAnimated?: boolean;
+  width?: number;
+  height?: number;
+  byteSize?: number;
+}
+
+interface WaifuBestResponse {
+  items?: WaifuBestItem[];
+}
+
+function pickBestRandomImage(items: WaifuBestItem[]): string | null {
+  const safeStatic = items.filter(
+    (item) =>
+      item.isNsfw !== true &&
+      item.isAnimated !== true &&
+      typeof (item.url_gcore || item.url) === 'string' &&
+      (item.url_gcore || item.url || '').startsWith('https://'),
+  );
+  if (safeStatic.length === 0) return null;
+
+  const landscape = safeStatic.filter((item) => (item.width || 0) >= (item.height || 1));
+  const pool = landscape.length > 0 ? landscape : safeStatic;
+
+  // Prefer reasonably sized images (< 4 MB) so the hero backdrop loads briskly
+  const fastPool = pool.filter((item) => !item.byteSize || item.byteSize <= 4 * 1024 * 1024);
+  const finalPool = fastPool.length > 0 ? fastPool : pool;
+
+  const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
+  return chosen.url_gcore || chosen.url || null;
+}
+
+export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps) {
+  const [backdropUrl, setBackdropUrl] = useState<string>(PORTFOLIO_CONFIG.HERO_BACKDROP_URL);
+  const [isCustomLoaded, setIsCustomLoaded] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function loadRandomBackdrop() {
+      try {
+        const res = await fetch(PORTFOLIO_CONFIG.HERO_RANDOM_API_URL, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as WaifuBestResponse;
+        const picked = Array.isArray(json.items) ? pickBestRandomImage(json.items) : null;
+        if (!cancelled && picked) {
+          setBackdropUrl(picked);
+          setIsCustomLoaded(true);
+        }
+      } catch {
+        // Keep bundled fallback backdrop cleanly if offline or aborted
+      }
+    }
+
+    void loadRandomBackdrop();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  return (
+    <section id="home" className="relative pt-24 pb-10 scroll-mt-24">
+      {/* Random waifu.best hero backdrop fading smoothly into #0d0e0c */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[calc(100%+2.5rem)] sm:w-[calc(100%+12rem)] max-w-[920px] h-[420px] overflow-hidden opacity-[0.4]"
+        style={{
+          WebkitMaskImage:
+            'radial-gradient(ellipse 56% 70% at 50% 28%, rgba(0,0,0,1) 24%, rgba(0,0,0,0.45) 56%, rgba(0,0,0,0) 86%)',
+          maskImage:
+            'radial-gradient(ellipse 56% 70% at 50% 28%, rgba(0,0,0,1) 24%, rgba(0,0,0,0.45) 56%, rgba(0,0,0,0) 86%)',
+        }}
+      >
+        <img
+          src={backdropUrl}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => {
+            if (backdropUrl !== PORTFOLIO_CONFIG.HERO_BACKDROP_URL) {
+              setBackdropUrl(PORTFOLIO_CONFIG.HERO_BACKDROP_URL);
+              setIsCustomLoaded(false);
+            }
+          }}
+          className={`w-full h-full object-cover object-[50%_22%] transition-opacity duration-500 ${
+            isCustomLoaded ? 'grayscale-[0.3] contrast-110' : 'grayscale contrast-125'
+          }`}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(13,14,12,0.22) 0%, rgba(13,14,12,0.52) 66%, #0d0e0c 100%)',
+          }}
+        />
+      </div>
+
+      <div className="relative z-10 flex flex-col items-start">
+        <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#9f9e97] mb-4">
+          Software Developer
+        </p>
+
+        <h1 className="font-serif text-[clamp(3rem,9vw,4.35rem)] leading-[0.98] tracking-[-0.02em] text-[#f3f1ea] [text-wrap:balance]">
+          Lean systems.
+          <br />
+          <span className="italic text-[#ebe8dd]">Sharp tools.</span>
+        </h1>
+
+        <p className="mt-5 text-[15px] leading-[1.65] text-[#9f9e97] max-w-[46ch]">
+          {bio || PORTFOLIO_CONFIG.DEFAULT_BIO}
+        </p>
+
+        <div className="mt-7 flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={onViewWork}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#ebe8dd] text-[#111110] px-6 py-3 text-[14px] font-semibold hover:bg-[#f3f1ea] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shadow-[0_10px_28px_rgba(235,232,221,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebe8dd]/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0b0a]"
+          >
+            <span>View selected work</span>
+            <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onViewStatus}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/[0.03] border border-white/[0.18] text-[#f3f1ea] px-6 py-3 text-[14px] font-medium hover:bg-white/[0.08] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ebe8dd]/60"
+          >
+            <span>Live build status</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
