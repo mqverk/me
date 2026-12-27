@@ -77,17 +77,11 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
   }, []);
 
   return (
-    <section id="home" className="relative pt-24 pb-10 scroll-mt-24">
-      {/* Random waifu.best hero backdrop fading smoothly into #0d0e0c */}
+    <section id="home" className="relative isolate pt-28 pb-16 sm:pt-32 sm:pb-20 scroll-mt-24">
+      {/* Full-bleed color waifu.best backdrop fading cleanly into #0d0e0c */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[calc(100%+2.5rem)] sm:w-[calc(100%+12rem)] max-w-[920px] h-[420px] overflow-hidden opacity-[0.4]"
-        style={{
-          WebkitMaskImage:
-            'radial-gradient(ellipse 56% 70% at 50% 28%, rgba(0,0,0,1) 24%, rgba(0,0,0,0.45) 56%, rgba(0,0,0,0) 86%)',
-          maskImage:
-            'radial-gradient(ellipse 56% 70% at 50% 28%, rgba(0,0,0,1) 24%, rgba(0,0,0,0.45) 56%, rgba(0,0,0,0) 86%)',
-        }}
+        className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-screen -z-10 overflow-hidden"
       >
         <img
           src={backdropUrl}
@@ -99,31 +93,40 @@ export function HeroSection({ bio, onViewWork, onViewStatus }: HeroSectionProps)
               setIsCustomLoaded(false);
             }
           }}
-          className={`w-full h-full object-cover object-[50%_22%] transition-opacity duration-500 ${
-            isCustomLoaded ? 'grayscale-[0.3] contrast-110' : 'grayscale contrast-125'
+          className={`w-full h-full object-cover object-[50%_24%] transition-opacity duration-500 ${
+            isCustomLoaded ? 'opacity-[0.68]' : 'opacity-[0.38]'
           }`}
         />
+        {/* Subtle vertical fade (top edge + deep fade into obsidian canvas at bottom) */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(13,14,12,0.22) 0%, rgba(13,14,12,0.52) 66%, #0d0e0c 100%)',
+              'linear-gradient(180deg, rgba(13,14,12,0.52) 0%, rgba(13,14,12,0.28) 34%, rgba(13,14,12,0.68) 74%, #0d0e0c 100%)',
+          }}
+        />
+        {/* Soft horizontal scrim keeping hero typography crisp across any artwork */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(13,14,12,0.62) 0%, rgba(13,14,12,0.28) 54%, rgba(13,14,12,0.2) 100%)',
           }}
         />
       </div>
 
       <div className="relative z-10 flex flex-col items-start">
-        <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#9f9e97] mb-4">
+        <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#d8d6cd] mb-4 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]">
           Software Developer
         </p>
 
-        <h1 className="font-serif text-[clamp(3rem,9vw,4.35rem)] leading-[0.98] tracking-[-0.02em] text-[#f3f1ea] [text-wrap:balance]">
+        <h1 className="font-serif text-[clamp(3rem,9vw,4.35rem)] leading-[0.98] tracking-[-0.02em] text-[#f6f4ee] [text-wrap:balance] drop-shadow-[0_2px_18px_rgba(0,0,0,0.55)]">
           Lean systems.
           <br />
-          <span className="italic text-[#ebe8dd]">Sharp tools.</span>
+          <span className="italic text-[#f0ede3]">Sharp tools.</span>
         </h1>
 
-        <p className="mt-5 text-[15px] leading-[1.65] text-[#9f9e97] max-w-[46ch]">
+        <p className="mt-5 text-[15px] leading-[1.65] text-[#d2d0c7] max-w-[46ch] drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)]">
           {bio || PORTFOLIO_CONFIG.DEFAULT_BIO}
         </p>
 

@@ -16,16 +16,49 @@ import { formatMusicSourceLabel, formatTrackDuration } from '../utils/music';
 import type { NavSectionId } from './FloatingBottomStack';
 import { LiquidGlass } from './LiquidGlass';
 
+const MODAL_EXIT_MS = 170;
+
+function useModalPresence(open: boolean) {
+  const [rendered, setRendered] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    if (!rendered) return;
+
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      setRendered(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => setRendered(false), MODAL_EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, rendered]);
+
+  return {
+    shouldRender: open || rendered,
+    isClosing: !open && rendered,
+  };
+}
+
 function ModalBackdrop({
+  open,
+  isClosing,
   onClose,
   children,
   label,
 }: {
+  open: boolean;
+  isClosing: boolean;
   onClose: () => void;
   children: React.ReactNode;
   label: string;
 }) {
   useEffect(() => {
+    if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
@@ -36,7 +69,7 @@ function ModalBackdrop({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [onClose]);
+  }, [open, onClose]);
 
   return (
     <div
@@ -48,9 +81,15 @@ function ModalBackdrop({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="absolute inset-0 bg-black/68 backdrop-blur-[8px]"
+        className={`absolute inset-0 bg-black/68 backdrop-blur-[8px] ${
+          isClosing ? 'modal-backdrop-exit pointer-events-none' : 'modal-backdrop-enter'
+        }`}
       />
-      <div className="relative z-10 w-full max-w-[520px] max-h-[86svh] overflow-y-auto no-scrollbar">
+      <div
+        className={`relative z-10 w-full max-w-[520px] max-h-[86svh] overflow-y-auto no-scrollbar ${
+          isClosing ? 'modal-panel-exit pointer-events-none' : 'modal-panel-enter'
+        }`}
+      >
         {children}
       </div>
     </div>
@@ -59,14 +98,18 @@ function ModalBackdrop({
 
 /* 1. Top navigation drawer */
 export function MenuDrawerModal({
+  open,
   onClose,
   onNavigate,
   onCopied,
 }: {
+  open: boolean;
   onClose: () => void;
   onNavigate: (section: NavSectionId) => void;
   onCopied: (message: string) => void;
 }) {
+  const { shouldRender, isClosing } = useModalPresence(open);
+  if (!shouldRender) return null;
   const navLinks: Array<{ id: NavSectionId; label: string; note: string }> = [
     { id: 'home', label: 'Home', note: 'Introduction & overview' },
     { id: 'work', label: 'Selected builds', note: 'Live GitHub directory' },
@@ -84,7 +127,7 @@ export function MenuDrawerModal({
   };
 
   return (
-    <ModalBackdrop onClose={onClose} label="Navigation menu">
+    <ModalBackdrop open={open} isClosing={isClosing} onClose={onClose} label="Navigation menu">
       <LiquidGlass variant="modal" className="rounded-[28px] p-5 sm:p-6">
         <div className="flex items-start justify-between mb-5">
           <div>
@@ -156,19 +199,33 @@ export function ProjectDetailModal({
   project,
   onClose,
 }: {
-  project: PortfolioProject;
+  project: PortfolioProject | null;
   onClose: () => void;
 }) {
+  const [cachedProject, setCachedProject] = useState<PortfolioProject | null>(project);
+  useEffect(() => {
+    if (project) setCachedProject(project);
+  }, [project]);
+
+  const { shouldRender, isClosing } = useModalPresence(Boolean(project));
+  const activeProject = project ?? cachedProject;
+  if (!shouldRender || !activeProject) return null;
+
   return (
-    <ModalBackdrop onClose={onClose} label={`${project.displayName} build details`}>
+    <ModalBackdrop
+      open={Boolean(project)}
+      isClosing={isClosing}
+      onClose={onClose}
+      label={`${activeProject.displayName} build details`}
+    >
       <LiquidGlass variant="modal" className="rounded-[28px] p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-[#b4b3ac]">
-              {project.category} · {project.statusLabel}
+              {activeProject.category} · {activeProject.statusLabel}
             </p>
             <h2 className="font-serif text-[34px] leading-[1.05] text-[#f3f1ea] mt-1">
-              {project.displayName}
+              {activeProject.displayName}
             </h2>
           </div>
           <button
@@ -182,38 +239,38 @@ export function ProjectDetailModal({
         </div>
 
         <p className="mt-4 text-[14px] leading-[1.65] text-[#f3f1ea]/92">
-          {project.description}
+          {activeProject.description}
         </p>
-        {project.longDescription !== project.description && (
+        {activeProject.longDescription !== activeProject.description && (
           <p className="mt-2.5 text-[13.5px] leading-[1.65] text-[#b4b3ac]">
-            {project.longDescription}
+            {activeProject.longDescription}
           </p>
         )}
 
         <div className="mt-5 grid grid-cols-3 gap-2.5 border-y border-white/[0.1] py-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#b4b3ac]">Language</p>
-            <p className="font-mono text-[13px] text-[#f3f1ea] mt-1">{project.language}</p>
+            <p className="font-mono text-[13px] text-[#f3f1ea] mt-1">{activeProject.language}</p>
           </div>
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#b4b3ac]">Stars</p>
             <p className="font-mono text-[13px] text-[#f3f1ea] mt-1 inline-flex items-center gap-1 tabular-nums">
               <Star className="h-3 w-3 text-[#ebe8dd]" />
-              {project.stars}
+              {activeProject.stars}
             </p>
           </div>
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#b4b3ac]">Forks</p>
             <p className="font-mono text-[13px] text-[#f3f1ea] mt-1 inline-flex items-center gap-1 tabular-nums">
               <GitFork className="h-3 w-3 text-[#b4b3ac]" />
-              {project.forks}
+              {activeProject.forks}
             </p>
           </div>
         </div>
 
-        {project.topics.length > 0 && (
+        {activeProject.topics.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-x-2.5 gap-y-1 text-[11.5px] font-mono text-[#b4b3ac]">
-            {project.topics.map((topic, idx) => (
+            {activeProject.topics.map((topic, idx) => (
               <span key={topic}>
                 {idx > 0 && <span className="mr-2.5 text-white/25">·</span>}
                 {topic}
@@ -224,7 +281,7 @@ export function ProjectDetailModal({
 
         <div className="mt-6 flex flex-wrap items-center gap-2.5">
           <a
-            href={project.htmlUrl}
+            href={activeProject.htmlUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-full bg-[#ebe8dd] text-[#111110] px-5 py-2.5 text-[13px] font-semibold hover:bg-[#f3f1ea]"
@@ -232,9 +289,9 @@ export function ProjectDetailModal({
             <span>Open repository</span>
             <ArrowUpRight className="h-4 w-4" />
           </a>
-          {project.homepageUrl && (
+          {activeProject.homepageUrl && (
             <a
-              href={project.homepageUrl}
+              href={activeProject.homepageUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="bg-white/[0.06] border border-white/14 hover:bg-white/[0.12] transition-colors inline-flex items-center gap-1.5 rounded-full text-[#f3f1ea] px-5 py-2.5 text-[13px] font-medium"
@@ -251,19 +308,24 @@ export function ProjectDetailModal({
 
 /* 3. Music Detail & Recently Seen Tracks Modal */
 export function MusicDetailModal({
+  open,
   music,
   onClose,
 }: {
+  open: boolean;
   music: UseMusicStatusResult;
   onClose: () => void;
 }) {
   const [artFailed, setArtFailed] = useState<string | null>(null);
+  const { shouldRender, isClosing } = useModalPresence(open);
   const { track, recentTracks, displayMode, progressPercent, elapsedMs, durationMs, isConfigured } = music;
   const isPlaying = displayMode === 'LIVE' && Boolean(track?.isPlaying);
   const showArt = track?.artworkUrl && artFailed !== track.artworkUrl;
 
+  if (!shouldRender) return null;
+
   return (
-    <ModalBackdrop onClose={onClose} label="Music listening details">
+    <ModalBackdrop open={open} isClosing={isClosing} onClose={onClose} label="Music listening details">
       <LiquidGlass variant="modal" className="rounded-[28px] p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3 mb-5">
           <div>

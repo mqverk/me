@@ -57,7 +57,7 @@ export function FloatingBottomStack({
   const activeIdx = Math.max(0, NAV_ITEMS.findIndex((item) => item.id === activeSection));
 
   return (
-    <div className="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[560px] flex flex-col gap-2">
+    <div className="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-[660px] flex flex-col gap-2">
       {/* Upper Frosted Glass Music Mini-Player */}
       <LiquidGlass as="aside" variant="pill" pressable className="rounded-full">
         <div className="relative">

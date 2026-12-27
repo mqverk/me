@@ -148,28 +148,24 @@ function PortfolioApp() {
         </div>
       )}
 
-      {/* Liquid Glass modals / drawers */}
-      {menuOpen && (
-        <MenuDrawerModal
-          onClose={() => setMenuOpen(false)}
-          onNavigate={navigateTo}
-          onCopied={showToast}
-        />
-      )}
+      {/* Frosted glass modals / drawers */}
+      <MenuDrawerModal
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onNavigate={navigateTo}
+        onCopied={showToast}
+      />
 
-      {selectedProject && (
-        <ProjectDetailModal
-          project={selectedProject}
-          onClose={() => setSelectedProject(null)}
-        />
-      )}
+      <ProjectDetailModal
+        project={selectedProject}
+        onClose={() => setSelectedProject(null)}
+      />
 
-      {musicModalOpen && (
-        <MusicDetailModal
-          music={music}
-          onClose={() => setMusicModalOpen(false)}
-        />
-      )}
+      <MusicDetailModal
+        open={musicModalOpen}
+        music={music}
+        onClose={() => setMusicModalOpen(false)}
+      />
     </div>
   );
 }
